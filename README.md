@@ -7,8 +7,8 @@ One container serves the Emote Wall itself at `/`, already set up to use your se
 Get the code, and create a [Twitch application](https://dev.twitch.tv/console/apps) with the client type "Confidential":
 
 ```bash
-git clone --recursive https://github.com/Bergbok/Docker-Emote-Wall-Auth.git
-cd Docker-Emote-Wall-Auth
+git clone --recursive https://github.com/Bergbok/Docker-Emote-Wall.git
+cd Docker-Emote-Wall
 cp .env.example .env
 nano .env
 ```
@@ -35,15 +35,15 @@ docker run -d -p 4200:80 --name emote-wall --restart unless-stopped \
 
 #### Cloudflare
 
-Needs the [Workers Paid plan](https://developers.cloudflare.com/containers/platform/pricing/), [pnpm](https://pnpm.io) 12, and Docker running locally to build the image.
+Needs the [Workers Paid plan](https://developers.cloudflare.com/containers/platform/pricing/), [Vite+](https://viteplus.dev/guide/), and Docker running locally to build the image.
 
 First edit [wrangler.toml](./wrangler.toml): set `account_id` to your own account, and `routes` to your own domain. Remove `routes` to only use a `workers.dev` address.
 
 ```bash
-pnpm install
-pnpm wrangler login
-pnpm run secrets # asks for the client ID and secret
-pnpm run deploy
+vp install
+vp exec wrangler login
+vp run secrets # asks for the client ID and secret
+vp run deploy
 ```
 
 The address is printed at the end; `PUBLIC_URL` isn't used. The container can take a few minutes to become available after the first deploy. It stops after 10 minutes without requests, and starts again on the next one.
@@ -64,13 +64,11 @@ Walls hosted elsewhere work too: save the page served at `/`, and add its origin
 [src/auth](./src/auth) and [src/client](./src/client) are unmodified submodules of the upstream projects. Fixes to the auth server are in [src/patches](./src/patches); if one no longer applies after a submodule update, the build fails.
 
 ```bash
-pnpm dev       # run the Worker and container at http://localhost:4200
-pnpm typegen   # generate the types that check needs
-pnpm run check # format, lint and type check the Worker (Vite+)
+vp dev         # run the Worker and container at http://localhost:4200
+vp run typegen # generate the types that check needs
+vp check       # format, lint and type check the Worker
 ```
 
-If the container never starts in `pnpm dev` on Linux:
+If the container never starts in `vp dev` on Linux:
 - Tailscale and some VPNs enable a setting that [breaks local Cloudflare containers](https://github.com/cloudflare/workerd/issues/6860). To turn it off until the next reboot: `sudo sysctl -w net.ipv4.conf.all.src_valid_mark=0`
 - A firewall may block connections from containers to the host. For ufw: `sudo ufw allow in on docker0`
-
-The Cloudflare Vite plugin is kept at v1, as v2 doesn't support `wrangler.toml`.
