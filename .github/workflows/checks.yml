@@ -1,0 +1,80 @@
+name: Run checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      [
+        .dockerignore,
+        Dockerfile,
+        package.json,
+        pnpm-lock.yaml,
+        pnpm-workspace.yaml,
+        tsconfig.json,
+        '*config.ts',
+        wrangler.toml,
+        public/**,
+        src/**
+      ]
+  push:
+    branches: [main]
+    paths:
+      [
+        .dockerignore,
+        Dockerfile,
+        package.json,
+        pnpm-lock.yaml,
+        pnpm-workspace.yaml,
+        tsconfig.json,
+        '*config.ts',
+        wrangler.toml,
+        public/**,
+        src/**
+      ]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.0
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1.23.2
+        with:
+          cache: true
+
+      - name: Generate types
+        run: vp run typegen
+
+      - name: Run format, lint and type checks
+        run: vp check
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.0
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1.23.2
+        with:
+          cache: true
+
+      - name: Run build
+        run: vp build
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.0
+        with:
+          submodules: true
+
+      - name: Build image
+        run: docker build .
