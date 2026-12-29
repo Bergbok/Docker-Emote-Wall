@@ -1,0 +1,296 @@
+diff --git a/ht/t/cancel.ht b/ht/t/cancel.ht
+index 99f65dd..42c73dd 100644
+--- a/ht/t/cancel.ht
++++ b/ht/t/cancel.ht
+@@ -2,6 +2,7 @@
+ <html lang="en">
+  <head>
+   <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
++  <link rel="icon" href="favicon.ico" />
+   <title>Twitch Authentication</title>
+   <style>
+    body{
+diff --git a/ht/t/error.ht b/ht/t/error.ht
+index c4f3df8..94b9077 100644
+--- a/ht/t/error.ht
++++ b/ht/t/error.ht
+@@ -2,6 +2,7 @@
+ <html lang="en">
+  <head>
+   <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
++  <link rel="icon" href="favicon.ico" />
+   <title>Twitch Authentication Error</title>
+   <style>
+    body{
+diff --git a/ht/t/success.ht b/ht/t/success.ht
+index 9534baf..0aeddda 100644
+--- a/ht/t/success.ht
++++ b/ht/t/success.ht
+@@ -2,6 +2,7 @@
+ <html lang="en">
+  <head>
+   <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
++  <link rel="icon" href="favicon.ico" />
+   <title>Twitch Authentication</title>
+   <style>
+    body{
+diff --git a/ht/t/unknown.ht b/ht/t/unknown.ht
+index a0fb2a9..27f45f2 100644
+--- a/ht/t/unknown.ht
++++ b/ht/t/unknown.ht
+@@ -2,6 +2,7 @@
+ <html lang="en">
+  <head>
+   <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
++  <link rel="icon" href="favicon.ico" />
+   <title>Twitch Authentication Issue</title>
+   <style>
+    body{
+diff --git a/html/login.php b/html/login.php
+index 73ee0da..2e95712 100644
+--- a/html/login.php
++++ b/html/login.php
+@@ -76,9 +76,9 @@
+ 
+  if (!array_key_exists('u', $_POST))
+   errHTML('req', 'Missing URI');
+- $uri = filter_var($_POST['u'], FILTER_VALIDATE_URL);
++ $uri = safeReturn($_POST['u']);
+  if (!$uri)
+-  errHTML('req', 'Invalid URI');
++  errHTML('req', 'Unsupported Return Address (see ALLOWED_ORIGINS)');
+ 
+  $rtype = 'code';
+  if (array_key_exists('t', $_POST))
+diff --git a/html/t/helix.php b/html/t/helix.php
+index 89357b7..5bb023f 100644
+--- a/html/t/helix.php
++++ b/html/t/helix.php
+@@ -39,7 +39,7 @@
+    }
+    $xfwds[] = $fwdN;
+    if ($isV6)
+-    $fwdN = '"[' + $fwdN + ']"';
++    $fwdN = '"['.$fwdN.']"';
+    $fwds[] = 'for='.$fwdN;
+   }
+  }
+@@ -59,7 +59,7 @@
+     {
+      case 'for':
+       $isV6 = strpos($fwdV, '.') === false;
+-      $xfwds[] = trim($fwdV, ' \n\r\t\v\x00[]');
++      $xfwds[] = trim($fwdV, " \n\r\t\v\x00[]\"");
+       if ($isV6)
+        $fwdV = '"['.$fwdV.']"';
+      case 'by':
+@@ -91,6 +91,17 @@
+   exit(json_encode(array('error' => $error, 'status' => $status, 'message' => $message)));
+  }
+ 
++ // replace the file in one step, as the wall sends many requests at once
++ function saveInfo($path, $jAuth)
++ {
++  $tmp = $path.'.'.bin2hex(random_bytes(4));
++  if (@file_put_contents($tmp, json_encode($jAuth, JSON_PRETTY_PRINT | JSON_FORCE_OBJECT)) === false)
++   return;
++  @chmod($tmp, 0600);
++  if (!@rename($tmp, $path))
++   @unlink($tmp);
++ }
++
+  function updateInfo($path)
+  {
+   $jAuth = @json_decode(file_get_contents($path), true);
+@@ -106,17 +117,17 @@
+    'grant_type' => 'client_credentials'
+   );
+   $ch = curl_init();
+-  curl_setopt($ch, CURLOPT_URL, 'https://id.twitch.tv/oauth2/token');
++  curl_setopt($ch, CURLOPT_URL, addrOf('twitch', 'refresh'));
+   curl_setopt($ch, CURLOPT_POST, 1);
+   curl_setopt($ch, CURLOPT_RETURNTRANSFER ,1);
+-  curl_setopt($ch, CURLOPT_POSTFIELDS, $post);
++  curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($post));
+   $result = curl_exec($ch);
+   $status_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+   if ($status_code !== 200)
+   {
+    $jAuth['twitch']['access_token'] = false;
+    $jAuth['twitch']['expires'] = 0;
+-   file_put_contents($path, json_encode($jAuth, JSON_PRETTY_PRINT | JSON_FORCE_OBJECT));
++   saveInfo($path, $jAuth);
+    return $jAuth;
+   }
+   $jRet = json_decode($result, true);
+@@ -124,7 +135,7 @@
+    return;
+   $jAuth['twitch']['access_token'] = $jRet['access_token'];
+   $jAuth['twitch']['expires'] = (time() + $jRet['expires_in']);
+-  file_put_contents($path, json_encode($jAuth, JSON_PRETTY_PRINT | JSON_FORCE_OBJECT));
++  saveInfo($path, $jAuth);
+   return $jAuth;
+  }
+ 
+@@ -185,8 +196,8 @@
+  $hHdrs[] = 'Accept: */*';
+  if ($_SERVER['REQUEST_METHOD'] === 'POST')
+   $hHdrs[] = 'Content-Type: application/json';
+- $hHdrs[] = 'Authorization: Bearer '.$jAPI['access_token'];
+- $hHdrs[] = 'Client-Id: '.$jAPI['client_id'];
++ $hHdrs[] = 'Authorization: Bearer '.$jAuth['twitch']['access_token'];
++ $hHdrs[] = 'Client-Id: '.$jAuth['twitch']['client_id'];
+  $fwds = array();
+  $xfwds = array();
+  $inVias = array();
+@@ -305,6 +316,11 @@
+   switch ($k)
+   {
+    case 'content-type':
++   case 'content-length':
++   case 'content-encoding':
++   case 'transfer-encoding':
++   case 'connection':
++   case 'set-cookie':
+    case 'server':
+     break;
+    case 'via':
+diff --git a/html/t/login.php b/html/t/login.php
+index 3cbb578..8f454e0 100644
+--- a/html/t/login.php
++++ b/html/t/login.php
+@@ -3,6 +3,7 @@
+  $JSON_AUTH = $PATH_BASE.'data/auth.json';
+ 
+  require_once($PATH_BASE.'inc/addrs.php.inc');
++ require_once($PATH_BASE.'inc/err.php.inc');
+  require_once($PATH_BASE.'inc/redir.php.inc');
+  require_once($PATH_BASE.'inc/session.php.inc');
+ 
+@@ -28,7 +29,7 @@
+ 
+  function showRedir($toURI)
+  {
+-  $contents = file_get_contents($PATH_BASE.'ht/t/success.ht');
++  $contents = file_get_contents($GLOBALS['PATH_BASE'].'ht/t/success.ht');
+   $contents = str_replace('%HOST%', addrOf('global', 'home'), $contents);
+   $contents = str_replace('%URI%', $toURI, $contents);
+   exit($contents);
+@@ -39,7 +40,7 @@
+   $toURI = redirSessionRead($state);
+   if (!$toURI)
+    redirectTo(addrOf('global', 'home'));
+-  $contents = file_get_contents($PATH_BASE.'ht/t/error.ht');
++  $contents = file_get_contents($GLOBALS['PATH_BASE'].'ht/t/error.ht');
+   $contents = str_replace('%HOST%', addrOf('global', 'home'), $contents);
+   $contents = str_replace('%ERR_TYPE%', htmlentities($err['status']), $contents);
+   $contents = str_replace('%ERR_DESC%', htmlentities($err['message']), $contents);
+@@ -52,7 +53,7 @@
+   $toURI = redirSessionRead($state);
+   if (!$toURI)
+    redirectTo(addrOf('global', 'home'));
+-  $contents = file_get_contents($PATH_BASE.'ht/t/unknown.ht');
++  $contents = file_get_contents($GLOBALS['PATH_BASE'].'ht/t/unknown.ht');
+   $contents = str_replace('%HOST%', addrOf('global', 'home'), $contents);
+   $contents = str_replace('%DATA%', htmlentities($data), $contents);
+   $contents = str_replace('%URI%', $toURI, $contents);
+@@ -64,14 +65,14 @@
+   $toURI = redirSessionRead($state);
+   if (!$toURI)
+    redirectTo(addrOf('global', 'home'));
+-  $contents = file_get_contents($PATH_BASE.'ht/t/cancel.ht');
++  $contents = file_get_contents($GLOBALS['PATH_BASE'].'ht/t/cancel.ht');
+   $contents = str_replace('%HOST%', addrOf('global', 'home'), $contents);
+   $contents = str_replace('%URI%', $toURI, $contents);
+   exit($contents);
+  }
+ 
+  $state = false;
+- if (array_key_exists('state', $_GET) && preg_match('/^[A-F0-9]{8}-[A-F0-9]{4}-4[A-F0-9]{3}-[A-F0-9]{4}-[A-F0-9]{12}$/', $_GET['state']) === 1)
++ if (array_key_exists('state', $_GET) && validState($_GET['state']))
+   $state = $_GET['state'];
+  if (!$state)
+   redirectTo(addrOf('global', 'home'));
+diff --git a/inc/redir.php.inc b/inc/redir.php.inc
+index 34acfd6..5ca10a0 100644
+--- a/inc/redir.php.inc
++++ b/inc/redir.php.inc
+@@ -8,7 +8,9 @@
+    if (substr($proto, 0, 5) == 'HTTP/')
+     $ver = floatval(substr($proto, 5));
+   }
+-  if ($ver >= 1.1)
++  if (array_key_exists('REQUEST_METHOD', $_SERVER) && $_SERVER['REQUEST_METHOD'] === 'POST')
++   http_response_code(303); // 307 would re-POST to the provider, which Twitch rejects
++  else if ($ver >= 1.1)
+    http_response_code(307);
+   else
+    http_response_code(302);
+diff --git a/inc/session.php.inc b/inc/session.php.inc
+index 7f722c0..e574b47 100644
+--- a/inc/session.php.inc
++++ b/inc/session.php.inc
+@@ -10,6 +10,45 @@
+   );
+  }
+ 
++ // checks a return address and makes it safe to insert into the ht/ templates
++ // tokens are sent to this address, so only known origins are accepted
++ function safeReturn($uri)
++ {
++  if (!is_string($uri))
++   return false;
++  if (!preg_match('~^(file://(?=/[^/])|https?://(?:[a-z0-9.-]+|\[[0-9a-f:]+\])(?::[0-9]+)?)(?:[/?][^\s\\\\<>"#]*)?$~iD', $uri, $m))
++   return false;
++  $origin = strtolower($m[1]);
++  $allow = addrOf('global', 'allow');
++  if (!is_array($allow))
++   $allow = array();
++  // local walls: file://, localhost, and http://absolute (OBS local files)
++  $local = preg_match('~^(file://|https?://(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?|http://absolute)$~D', $origin) === 1;
++  if (!$local && !in_array($origin, $allow, true) && !in_array('*', $allow, true))
++   return false;
++  return str_replace("'", '%27', $uri);
++ }
++
++ // the Emote Wall normally sends its own address as "redirto_<base64>"
++ function stateReturn($state)
++ {
++  if (substr($state, 0, 8) !== 'redirto_')
++   return false;
++  $uri = base64_decode(strtr(substr($state, 8), ' -_', '++/'), true);
++  if ($uri === false)
++   return false;
++  return safeReturn($uri);
++ }
++
++ function validState($state)
++ {
++  if (!is_string($state))
++   return false;
++  if (preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[a-f0-9]{4}-[a-f0-9]{12}$/iD', $state) === 1)
++   return true;
++  return stateReturn($state) !== false;
++ }
++
+  function redirSessionSave($id, $val)
+  {
+   if (session_status() !== PHP_SESSION_ACTIVE)
+@@ -34,6 +73,8 @@
+ 
+  function redirSessionRead($uuid)
+  {
++  if (substr($uuid, 0, 8) === 'redirto_')
++   return stateReturn($uuid);
+   if (session_status() !== PHP_SESSION_ACTIVE)
+   {
+    $tSN = session_name();
+@@ -51,7 +92,7 @@
+    }
+   }
+   if (array_key_exists($uuid, $_SESSION))
+-   return urldecode($_SESSION[$uuid]);
++   return $_SESSION[$uuid];
+   return false;
+  }
+ 

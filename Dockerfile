@@ -11,6 +11,10 @@ RUN a2enmod rewrite
 COPY src/docker/apache.conf /etc/apache2/sites-enabled/000-default.conf
 
 COPY src/auth/ /var/www/
+COPY src/patches/ /tmp/patches/
+RUN cd /var/www \
+	&& for p in /tmp/patches/*.patch; do patch -p1 --fuzz=0 --no-backup-if-mismatch < "$p" || exit 1; done \
+	&& rm -r /tmp/patches
 
 WORKDIR /var/www/html
 
