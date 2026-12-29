@@ -11,7 +11,7 @@
 		"typegen": "wrangler types src/worker/wrangler.d.ts"
 	},
 	"devDependencies": {
-		"@cloudflare/vite-plugin": "^1.72.4",
+		"@cloudflare/vite-plugin": "^2.2.3",
 		"vite-plus": "^1.11.1",
 		"wrangler": "^4.177.0"
 	},
