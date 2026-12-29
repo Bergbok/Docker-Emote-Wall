@@ -1,1 +1,1 @@
-entrypoint.sh linguist-language=Dockerfile
+src/docker/entrypoint.sh linguist-language=Dockerfile

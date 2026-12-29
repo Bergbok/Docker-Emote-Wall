@@ -1,3 +1,3 @@
-[submodule "src"]
-	path = src
+[submodule "auth"]
+	path = src/auth
 	url = https://github.com/RealityRipple/emote-wall-auth.git
