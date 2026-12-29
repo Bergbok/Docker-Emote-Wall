@@ -3,6 +3,8 @@
 name: Publish Docker image
 
 on:
+  push:
+    tags: ['v*.*.*']
   workflow_dispatch:
 
 jobs:
@@ -35,8 +37,8 @@ jobs:
         uses: docker/metadata-action@v6.2.0
         with:
           images: |
-            bergb0k/Emote-Wall-Auth
-            ghcr.io/${{ github.repository }}
+            bergb0k/emote-wall
+            ghcr.io/${{ github.repository_owner }}/emote-wall
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4.1.0
