@@ -1,0 +1,37 @@
+name = 'emote-wall'
+main = 'src/worker/index.ts'
+compatibility_date = '2026-12-01'
+account_id = '0a240ca802f40f082b038fefe780e8d8'
+workers_dev = true
+preview_urls = false
+
+routes = [{ pattern = 'emotes.bergbok.party', custom_domain = true }]
+
+[vars]
+# see .env.example
+ALLOWED_ORIGINS = ''
+
+# set with `pnpm run secrets`, or for development in .env
+[secrets]
+required = ['TWITCH_CLIENT_ID', 'TWITCH_CLIENT_SECRET']
+
+[[containers]]
+class_name = 'EmoteWall'
+scheduling_policy = 'durable_object'
+
+[containers.images.base]
+dockerfile = './Dockerfile'
+
+[[durable_objects.bindings]]
+name = 'EMOTE_WALL'
+class_name = 'EmoteWall'
+
+[exports.EmoteWall]
+type = 'durable-object'
+storage = 'sqlite'
+
+[version_metadata]
+binding = 'VERSION'
+
+[observability]
+enabled = true

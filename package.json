@@ -1,0 +1,25 @@
+{
+	"name": "emote-wall",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "vp dev",
+		"build": "vp build",
+		"check": "vp check",
+		"deploy": "vp build && wrangler deploy",
+		"secrets": "wrangler secret put TWITCH_CLIENT_ID && wrangler secret put TWITCH_CLIENT_SECRET",
+		"typegen": "wrangler types src/worker/wrangler.d.ts"
+	},
+	"devDependencies": {
+		"@cloudflare/vite-plugin": "^1.72.4",
+		"vite-plus": "^1.11.1",
+		"wrangler": "^4.177.0"
+	},
+	"devEngines": {
+		"packageManager": {
+			"name": "pnpm",
+			"version": "^12.0.0",
+			"onFail": "download"
+		}
+	}
+}
