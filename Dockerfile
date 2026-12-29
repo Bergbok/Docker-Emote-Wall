@@ -19,6 +19,7 @@ RUN cd /var/www \
 	&& rm -r /tmp/patches \
 	&& chown www-data:www-data data
 
+COPY public/ /var/www/html/
 # EmoteWall.html is your own configured wall, and optional
 COPY src/client/emotes.html EmoteWall.htm[l] /wall/
 COPY src/docker/configure.php /usr/local/lib/emote-wall/
