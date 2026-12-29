@@ -10,4 +10,4 @@ services:
     restart: unless-stopped
     labels:
       net.unraid.docker.icon: https://raw.githubusercontent.com/Bergbok/Docker-Emote-Wall-Auth/main/icon.png
-      net.unraid.docker.webui: http://[IP]:[PORT:80]/t/login.php
+      net.unraid.docker.webui: http://[IP]:[PORT:80]/

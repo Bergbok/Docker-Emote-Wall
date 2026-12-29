@@ -1,6 +1,9 @@
-**/.git
-**/.github
-**/.gitignore
-**/*.md
-**/*.pub
-**/LICENSE
+*
+!src/auth/data/example_addr.json
+!src/auth/html
+!src/auth/ht
+!src/auth/inc
+!src/client/emotes.html
+!src/docker
+!src/patches
+!EmoteWall.html
